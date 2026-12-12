@@ -11,7 +11,7 @@ from app.models import Project, SourceFile
 from app.services.archive_service import extract_repository_zip
 
 
-def _project_storage_path(root_path: str) -> Path:
+def get_project_storage_path(root_path: str) -> Path:
     """Resolve and verify a project's directory inside the controlled storage root."""
     storage_root = settings.resolved_storage_dir
     storage_root.mkdir(parents=True, exist_ok=True)
@@ -33,7 +33,7 @@ def create_project_from_zip(
 
     project_id = uuid.uuid4()
     rel_root = str(project_id)
-    project_dir = _project_storage_path(rel_root)
+    project_dir = get_project_storage_path(rel_root)
 
     try:
         extracted_files, language = extract_repository_zip(
@@ -99,7 +99,7 @@ def get_project_file_content(
     if source_file is None or source_file.project_id != project.id:
         raise ApiError(404, "INVALID_REQUEST", "Source file not found for this project.")
 
-    project_dir = _project_storage_path(project.root_path)
+    project_dir = get_project_storage_path(project.root_path)
     target = (project_dir / source_file.file_path).resolve()
     if not target.is_relative_to(project_dir) or not target.is_file():
         raise ApiError(404, "INVALID_REQUEST", "Source file content is unavailable on disk.")
@@ -121,7 +121,7 @@ def get_project_file_content(
 def delete_project(db: Session, project_id: uuid.UUID) -> None:
     """Delete a project, cascading DB rows and removing controlled local storage."""
     project = get_project_or_404(db, project_id)
-    project_dir = _project_storage_path(project.root_path)
+    project_dir = get_project_storage_path(project.root_path)
     db.delete(project)
     db.commit()
     shutil.rmtree(project_dir, ignore_errors=True)
