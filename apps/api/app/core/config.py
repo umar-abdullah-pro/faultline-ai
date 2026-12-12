@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     project_storage_dir: str = "./storage/projects"
     max_upload_size_mb: int = 50
+    max_extracted_size_mb: int = 100
+    max_archive_entries: int = 5000
     cors_origins: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(
