@@ -1,0 +1,4 @@
+TypeError: Cannot read properties of undefined (reading 'amount')
+    at processPayment (/app/src/payment.js:5:32)
+    at handleCheckout (/app/src/server.js:5:10)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)

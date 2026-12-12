@@ -1,0 +1,6 @@
+{
+  "name": "payment-demo",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sample JavaScript project for Faultline AI incident investigation demo"
+}

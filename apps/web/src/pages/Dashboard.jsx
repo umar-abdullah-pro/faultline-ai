@@ -561,11 +561,49 @@ export function Dashboard() {
                   </div>
                 )}
 
-                {failedFilesCount > 0 && (
-                  <p className="text-xs text-amber-300">
-                    {failedFilesCount} file(s) reported syntax errors during
-                    parsing; partial symbols were extracted.
-                  </p>
+                {(failedFilesCount > 0 || unresolvedCount > 0) && (
+                  <details className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
+                    <summary className="cursor-pointer font-medium">
+                      Analysis diagnostics ({failedFilesCount} syntax warning(s),{' '}
+                      {unresolvedCount} unresolved import(s))
+                    </summary>
+                    <div className="mt-2 space-y-2 text-[11px] text-slate-300">
+                      {failedFilesCount > 0 && (
+                        <div>
+                          <div className="font-semibold text-amber-300">
+                            Files with syntax warnings:
+                          </div>
+                          <ul className="list-disc pl-4">
+                            {analysis.diagnostics.failed_files.map((item, idx) => (
+                              <li key={idx}>
+                                <span className="font-mono">{item.file_path}</span>:{' '}
+                                {item.reason}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {unresolvedCount > 0 && (
+                        <div>
+                          <div className="font-semibold text-amber-300">
+                            Unresolved imports (first 20):
+                          </div>
+                          <ul className="list-disc pl-4">
+                            {analysis.diagnostics.unresolved_imports
+                              .slice(0, 20)
+                              .map((imp, idx) => (
+                                <li key={idx}>
+                                  <span className="font-mono">
+                                    {imp.source_file}:{imp.line}
+                                  </span>{' '}
+                                  → <span className="font-mono">{imp.specifier}</span>
+                                </li>
+                              ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </details>
                 )}
               </section>
 
