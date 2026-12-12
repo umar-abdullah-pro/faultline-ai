@@ -1,20 +1,31 @@
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.incidents import (
+    EvidenceReference,
+    FindingEvidence,
+    FindingItem,
     IncidentCreateRequest,
     IncidentCreateResponse,
     IncidentDetailResponse,
+    IncidentFindingsResponse,
     IncidentListItem,
     IncidentListResponse,
+    InvestigateRequest,
+    InvestigateStartResponse,
 )
 from app.services.incident_service import (
     create_incident,
     get_incident_or_404,
     list_project_incidents,
+)
+from app.services.investigation_service import (
+    list_incident_findings,
+    run_investigation_task,
+    start_investigation_job,
 )
 
 router = APIRouter(tags=["incidents"])
@@ -82,4 +93,65 @@ def get_incident(
         stack_trace=incident.stack_trace,
         status=incident.status,
         created_at=incident.created_at,
+    )
+
+
+@router.post(
+    "/incidents/{incident_id}/investigate",
+    response_model=InvestigateStartResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def investigate_incident(
+    incident_id: uuid.UUID,
+    payload: InvestigateRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> InvestigateStartResponse:
+    """Queue AI investigation for an incident against a completed analysis."""
+    incident = start_investigation_job(
+        db,
+        incident_id=incident_id,
+        analysis_id=payload.analysis_id,
+    )
+    background_tasks.add_task(
+        run_investigation_task,
+        incident.id,
+        payload.analysis_id,
+    )
+    return InvestigateStartResponse(
+        incident_id=incident.id,
+        status=incident.status,
+    )
+
+
+@router.get("/incidents/{incident_id}/findings", response_model=IncidentFindingsResponse)
+def get_incident_findings(
+    incident_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> IncidentFindingsResponse:
+    """Retrieve investigation status and ranked findings."""
+    incident, findings = list_incident_findings(db, incident_id)
+    return IncidentFindingsResponse(
+        incident_id=incident.id,
+        status=incident.status,
+        findings=[
+            FindingItem(
+                id=f.id,
+                file_id=f.file_id,
+                rank=f.rank,
+                category=f.category,
+                explanation=f.explanation,
+                confidence=f.confidence,
+                evidence=FindingEvidence(
+                    references=[
+                        EvidenceReference(**ref)
+                        for ref in (f.evidence or {}).get("references", [])
+                    ],
+                    supporting_facts=(f.evidence or {}).get("supporting_facts", []),
+                    limitations=(f.evidence or {}).get("limitations", []),
+                ),
+                suggested_fix=f.suggested_fix,
+            )
+            for f in findings
+        ],
     )

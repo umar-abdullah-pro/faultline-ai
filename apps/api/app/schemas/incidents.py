@@ -46,3 +46,54 @@ class IncidentDetailResponse(BaseModel):
     stack_trace: str
     status: str
     created_at: datetime
+
+
+class InvestigateRequest(BaseModel):
+    """Request body for POST /incidents/{incident_id}/investigate."""
+
+    analysis_id: uuid.UUID
+
+
+class InvestigateStartResponse(BaseModel):
+    """202 response when investigation begins."""
+
+    incident_id: uuid.UUID
+    status: str
+
+
+class EvidenceReference(BaseModel):
+    """Source code location cited by a finding."""
+
+    file_path: str
+    start_line: int
+    end_line: int
+    reason: str | None = None
+
+
+class FindingEvidence(BaseModel):
+    """Structured evidence attached to a finding."""
+
+    references: list[EvidenceReference]
+    supporting_facts: list[str]
+    limitations: list[str]
+
+
+class FindingItem(BaseModel):
+    """Single ranked investigation finding."""
+
+    id: uuid.UUID
+    file_id: uuid.UUID | None = None
+    rank: int
+    category: str
+    explanation: str
+    confidence: float | None = None
+    evidence: FindingEvidence
+    suggested_fix: str | None = None
+
+
+class IncidentFindingsResponse(BaseModel):
+    """Response for GET /incidents/{incident_id}/findings."""
+
+    incident_id: uuid.UUID
+    status: str
+    findings: list[FindingItem]

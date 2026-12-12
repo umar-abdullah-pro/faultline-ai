@@ -15,7 +15,10 @@ class Settings(BaseSettings):
     )
     ai_provider: str = "gemini"
     gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
     openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
+    ai_timeout_seconds: float = 45.0
     project_storage_dir: str = "./storage/projects"
     max_upload_size_mb: int = 50
     max_extracted_size_mb: int = 100
