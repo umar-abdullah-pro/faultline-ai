@@ -3,13 +3,21 @@ import { Layout } from '../components/Layout.jsx'
 import { HealthStatus } from '../components/HealthStatus.jsx'
 import { ProjectUploadForm } from '../components/ProjectUploadForm.jsx'
 import { DependencyGraph } from '../components/DependencyGraph.jsx'
+import { IncidentForm } from '../components/IncidentForm.jsx'
+import { InvestigationPanel } from '../components/InvestigationPanel.jsx'
 import {
+  createIncident,
   deleteProject,
   fetchAnalysis,
   fetchAnalysisGraph,
   fetchHealth,
+  fetchIncident,
+  fetchIncidentFindings,
   fetchProjectAnalyses,
+  fetchProjectFileContent,
+  fetchProjectIncidents,
   fetchProjects,
+  investigateIncident,
   startAnalysis,
   uploadProject,
 } from '../services/api.js'
@@ -35,6 +43,19 @@ export function Dashboard() {
   const [graphData, setGraphData] = useState(null)
   const [graphLoading, setGraphLoading] = useState(false)
   const [graphError, setGraphError] = useState(null)
+  const [fileIdByPath, setFileIdByPath] = useState({})
+
+  const [incidents, setIncidents] = useState([])
+  const [incidentsLoading, setIncidentsLoading] = useState(false)
+  const [incidentsError, setIncidentsError] = useState(null)
+  const [submittingIncident, setSubmittingIncident] = useState(false)
+  const [selectedIncidentId, setSelectedIncidentId] = useState(null)
+  const [selectedIncident, setSelectedIncident] = useState(null)
+  const [findingsData, setFindingsData] = useState(null)
+
+  const [snippet, setSnippet] = useState(null)
+  const [snippetLoading, setSnippetLoading] = useState(false)
+  const [snippetError, setSnippetError] = useState(null)
 
   const loadHealth = useCallback(async (signal) => {
     setHealthLoading(true)
@@ -69,6 +90,30 @@ export function Dashboard() {
     }
   }, [])
 
+  const loadProjectIncidents = useCallback(async (projectId, signal) => {
+    if (!projectId) {
+      setIncidents([])
+      setSelectedIncidentId(null)
+      return
+    }
+    setIncidentsLoading(true)
+    setIncidentsError(null)
+    try {
+      const res = await fetchProjectIncidents(projectId, signal)
+      const items = res?.items ?? []
+      setIncidents(items)
+      setSelectedIncidentId((prev) =>
+        prev && items.some((i) => i.id === prev) ? prev : items[0]?.id ?? null
+      )
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        setIncidentsError(err.message || 'Failed to load incidents')
+      }
+    } finally {
+      setIncidentsLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     const controller = new AbortController()
     loadHealth(controller.signal)
@@ -76,17 +121,24 @@ export function Dashboard() {
     return () => controller.abort()
   }, [loadHealth, loadProjects])
 
-  // Load latest analysis when selected project changes
+  // Load latest analysis and incidents when selected project changes
   useEffect(() => {
+    setAnalysisError(null)
+    setGraphData(null)
+    setFileIdByPath({})
+    setSelectedIncident(null)
+    setFindingsData(null)
+    setSnippet(null)
+    setSnippetError(null)
+
     if (!selectedProjectId) {
       setAnalysis(null)
-      setGraphData(null)
+      setIncidents([])
+      setSelectedIncidentId(null)
       return
     }
 
     const controller = new AbortController()
-    setAnalysisError(null)
-    setGraphData(null)
 
     fetchProjectAnalyses(selectedProjectId, controller.signal)
       .then(async (res) => {
@@ -104,8 +156,10 @@ export function Dashboard() {
         }
       })
 
+    loadProjectIncidents(selectedProjectId, controller.signal)
+
     return () => controller.abort()
-  }, [selectedProjectId])
+  }, [selectedProjectId, loadProjectIncidents])
 
   // Poll analysis status every 2s while pending or running
   useEffect(() => {
@@ -137,7 +191,18 @@ export function Dashboard() {
     setGraphError(null)
 
     fetchAnalysisGraph(analysis.id, graphType, controller.signal)
-      .then((data) => setGraphData(data))
+      .then((data) => {
+        setGraphData(data)
+        if (data?.metadata?.graph_type === 'module_dependency') {
+          const map = {}
+          for (const node of data.nodes ?? []) {
+            if (node.label && node.id) {
+              map[node.label] = node.id
+            }
+          }
+          setFileIdByPath(map)
+        }
+      })
       .catch((err) => {
         if (err.name !== 'AbortError') {
           setGraphError(err.message || 'Failed to load graph')
@@ -147,6 +212,68 @@ export function Dashboard() {
 
     return () => controller.abort()
   }, [analysis?.id, analysis?.status, graphType])
+
+  // Load selected incident details and findings
+  useEffect(() => {
+    setSnippet(null)
+    setSnippetError(null)
+
+    if (!selectedIncidentId) {
+      setSelectedIncident(null)
+      setFindingsData(null)
+      return
+    }
+
+    const controller = new AbortController()
+    setIncidentsError(null)
+
+    Promise.all([
+      fetchIncident(selectedIncidentId, controller.signal),
+      fetchIncidentFindings(selectedIncidentId, controller.signal),
+    ])
+      .then(([incDetail, findingsRes]) => {
+        setSelectedIncident(incDetail)
+        setFindingsData(findingsRes)
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          setIncidentsError(err.message || 'Failed to load incident details')
+        }
+      })
+
+    return () => controller.abort()
+  }, [selectedIncidentId])
+
+  // Poll findings every 2s while investigation is running
+  useEffect(() => {
+    const currentStatus = findingsData?.status || selectedIncident?.status
+    if (!selectedIncidentId || currentStatus !== 'investigating') {
+      return
+    }
+
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetchIncidentFindings(selectedIncidentId)
+        setFindingsData(res)
+        if (res.status !== 'investigating') {
+          setSelectedIncident((prev) =>
+            prev ? { ...prev, status: res.status } : prev
+          )
+          setIncidents((prev) =>
+            prev.map((item) =>
+              item.id === selectedIncidentId
+                ? { ...item, status: res.status }
+                : item
+            )
+          )
+        }
+      } catch (err) {
+        setIncidentsError(err.message || 'Investigation polling failed')
+      }
+    }, POLL_INTERVAL_MS)
+
+    return () => clearInterval(timer)
+  }, [selectedIncidentId, findingsData?.status, selectedIncident?.status])
 
   async function handleUpload(name, file) {
     setUploading(true)
@@ -183,9 +310,82 @@ export function Dashboard() {
     }
   }
 
-  const selectedProject = projects.find((p) => p.id === selectedProjectId) || null
+  async function handleSubmitIncident(title, stackTrace, autoInvestigate) {
+    if (!selectedProjectId) return
+    setSubmittingIncident(true)
+    setIncidentsError(null)
+    try {
+      const created = await createIncident(selectedProjectId, title, stackTrace)
+      if (autoInvestigate && analysis?.status === 'completed') {
+        await investigateIncident(created.id, analysis.id)
+      }
+      await loadProjectIncidents(selectedProjectId)
+      setSelectedIncidentId(created.id)
+    } finally {
+      setSubmittingIncident(false)
+    }
+  }
+
+  async function handleStartInvestigation(incidentId) {
+    if (!analysis || analysis.status !== 'completed') return
+    setIncidentsError(null)
+    try {
+      await investigateIncident(incidentId, analysis.id)
+      setFindingsData((prev) =>
+        prev
+          ? { ...prev, status: 'investigating', findings: [] }
+          : { incident_id: incidentId, status: 'investigating', findings: [] }
+      )
+      setSelectedIncident((prev) =>
+        prev ? { ...prev, status: 'investigating' } : prev
+      )
+      setIncidents((prev) =>
+        prev.map((item) =>
+          item.id === incidentId ? { ...item, status: 'investigating' } : item
+        )
+      )
+    } catch (err) {
+      setIncidentsError(err.message || 'Failed to start investigation')
+    }
+  }
+
+  async function handleInspectReference(ref, primaryFileId) {
+    if (!selectedProjectId) return
+    const targetFileId = fileIdByPath[ref.file_path] || primaryFileId
+    if (!targetFileId) {
+      setSnippet(null)
+      setSnippetError(
+        `Could not resolve file identifier for ${ref.file_path}.`
+      )
+      return
+    }
+
+    setSnippetLoading(true)
+    setSnippetError(null)
+    try {
+      const start = Math.max(1, (ref.start_line || 1) - 5)
+      const end = (ref.end_line || start) + 5
+      const content = await fetchProjectFileContent(
+        selectedProjectId,
+        targetFileId,
+        start,
+        end
+      )
+      setSnippet(content)
+    } catch (err) {
+      setSnippet(null)
+      setSnippetError(err.message || 'Failed to load source snippet')
+    } finally {
+      setSnippetLoading(false)
+    }
+  }
+
+  const selectedProject =
+    projects.find((p) => p.id === selectedProjectId) || null
   const stats = analysis?.statistics
   const unresolvedCount = analysis?.diagnostics?.unresolved_imports?.length ?? 0
+  const failedFilesCount = analysis?.diagnostics?.failed_files?.length ?? 0
+  const hasCompletedAnalysis = analysis?.status === 'completed'
 
   return (
     <Layout
@@ -269,8 +469,8 @@ export function Dashboard() {
                 Select or upload a repository
               </h2>
               <p className="mt-1 text-xs text-slate-400">
-                Analyze JS/TS source files with Tree-sitter and explore the
-                module dependency graph.
+                Analyze JS/TS source files with Tree-sitter, inspect the
+                dependency graph, and investigate stack traces.
               </p>
             </section>
           ) : (
@@ -360,9 +560,16 @@ export function Dashboard() {
                     </div>
                   </div>
                 )}
+
+                {failedFilesCount > 0 && (
+                  <p className="text-xs text-amber-300">
+                    {failedFilesCount} file(s) reported syntax errors during
+                    parsing; partial symbols were extracted.
+                  </p>
+                )}
               </section>
 
-              {analysis?.status === 'completed' && (
+              {hasCompletedAnalysis && (
                 <DependencyGraph
                   graphData={graphData}
                   graphType={graphType}
@@ -371,6 +578,31 @@ export function Dashboard() {
                   error={graphError}
                 />
               )}
+
+              <IncidentForm
+                onSubmitIncident={handleSubmitIncident}
+                hasCompletedAnalysis={hasCompletedAnalysis}
+                submitting={submittingIncident}
+              />
+
+              <InvestigationPanel
+                incidents={incidents}
+                selectedIncident={selectedIncident}
+                onSelectIncident={setSelectedIncidentId}
+                findingsData={findingsData}
+                loading={incidentsLoading}
+                error={incidentsError}
+                canInvestigate={hasCompletedAnalysis}
+                onStartInvestigation={handleStartInvestigation}
+                onInspectReference={handleInspectReference}
+                snippet={snippet}
+                snippetLoading={snippetLoading}
+                snippetError={snippetError}
+                onCloseSnippet={() => {
+                  setSnippet(null)
+                  setSnippetError(null)
+                }}
+              />
             </>
           )}
         </div>

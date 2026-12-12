@@ -35,6 +35,46 @@ const API_BASE_URL =
  */
 
 /**
+ * @typedef {Object} IncidentItem
+ * @property {string} id
+ * @property {string} project_id
+ * @property {string | null} [analysis_id]
+ * @property {string} title
+ * @property {string} [stack_trace]
+ * @property {string} status
+ * @property {string} [created_at]
+ */
+
+/**
+ * @typedef {Object} EvidenceReference
+ * @property {string} file_path
+ * @property {number} start_line
+ * @property {number} end_line
+ * @property {string | null} [reason]
+ */
+
+/**
+ * @typedef {Object} FindingItem
+ * @property {string} id
+ * @property {string | null} [file_id]
+ * @property {number} rank
+ * @property {string} category
+ * @property {string} explanation
+ * @property {number | null} [confidence]
+ * @property {{ references: EvidenceReference[], supporting_facts: string[], limitations: string[] }} evidence
+ * @property {string | null} [suggested_fix]
+ */
+
+/**
+ * @typedef {Object} FileContentResponse
+ * @property {string} file_id
+ * @property {string} file_path
+ * @property {number} start_line
+ * @property {number} end_line
+ * @property {string} content
+ */
+
+/**
  * Parse API error response following API_SPEC.md format.
  * @param {Response} response
  * @returns {Promise<Error>}
@@ -166,4 +206,89 @@ export function fetchAnalysisGraph(
   return requestJson(`/analyses/${analysisId}/graph?${params.toString()}`, {
     signal,
   })
+}
+
+/**
+ * Fetch bounded source file lines for an authorized project file.
+ * @param {string} projectId
+ * @param {string} fileId
+ * @param {number} [startLine]
+ * @param {number} [endLine]
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<FileContentResponse>}
+ */
+export function fetchProjectFileContent(
+  projectId,
+  fileId,
+  startLine,
+  endLine,
+  signal
+) {
+  const params = new URLSearchParams()
+  if (startLine != null) params.set('start_line', String(startLine))
+  if (endLine != null) params.set('end_line', String(endLine))
+  const qs = params.toString()
+  const suffix = qs ? `?${qs}` : ''
+  return requestJson(`/projects/${projectId}/files/${fileId}/content${suffix}`, {
+    signal,
+  })
+}
+
+/**
+ * Create a new incident for a project.
+ * @param {string} projectId
+ * @param {string} title
+ * @param {string} stackTrace
+ * @returns {Promise<IncidentItem>}
+ */
+export function createIncident(projectId, title, stackTrace) {
+  return requestJson(`/projects/${projectId}/incidents`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, stack_trace: stackTrace }),
+  })
+}
+
+/**
+ * List incidents for a project (most recent first).
+ * @param {string} projectId
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<{ items: IncidentItem[] }>}
+ */
+export function fetchProjectIncidents(projectId, signal) {
+  return requestJson(`/projects/${projectId}/incidents`, { signal })
+}
+
+/**
+ * Retrieve incident details.
+ * @param {string} incidentId
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<IncidentItem>}
+ */
+export function fetchIncident(incidentId, signal) {
+  return requestJson(`/incidents/${incidentId}`, { signal })
+}
+
+/**
+ * Start AI investigation for an incident against a completed analysis.
+ * @param {string} incidentId
+ * @param {string} analysisId
+ * @returns {Promise<{ incident_id: string, status: string }>}
+ */
+export function investigateIncident(incidentId, analysisId) {
+  return requestJson(`/incidents/${incidentId}/investigate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ analysis_id: analysisId }),
+  })
+}
+
+/**
+ * Fetch investigation status and ranked findings.
+ * @param {string} incidentId
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<{ incident_id: string, status: string, findings: FindingItem[] }>}
+ */
+export function fetchIncidentFindings(incidentId, signal) {
+  return requestJson(`/incidents/${incidentId}/findings`, { signal })
 }
