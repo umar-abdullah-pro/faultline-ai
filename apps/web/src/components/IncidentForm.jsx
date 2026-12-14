@@ -1,4 +1,10 @@
 import { useState } from 'react'
+import { AlertCircle, Loader2, Play, Terminal } from 'lucide-react'
+import { Alert } from './ui/alert.jsx'
+import { Badge } from './ui/badge.jsx'
+import { Button } from './ui/button.jsx'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.jsx'
+import { Input, Textarea } from './ui/input.jsx'
 
 /**
  * Form to submit an incident title and Node.js stack trace for investigation.
@@ -42,83 +48,89 @@ export function IncidentForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-base font-semibold text-white">Submit Incident</h3>
-          <p className="text-xs text-slate-400">
+    <Card>
+      <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 space-y-0">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Terminal className="h-4 w-4 text-zinc-400" />
+            <CardTitle>Submit Incident</CardTitle>
+          </div>
+          <CardDescription>
             Paste a Node.js error and stack trace to retrieve code evidence and
             AI root-cause hypotheses.
-          </p>
+          </CardDescription>
         </div>
         {!hasCompletedAnalysis && (
-          <span className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-200">
+          <Badge variant="warning">
             Run repository analysis first to enable AI investigation
-          </span>
+          </Badge>
         )}
-      </div>
+      </CardHeader>
 
-      <div className="space-y-1.5">
-        <label
-          htmlFor="incident-title"
-          className="block text-xs font-medium text-slate-300"
-        >
-          Incident Title
-        </label>
-        <input
-          id="incident-title"
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Payment processing failure"
-          disabled={submitting}
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-        />
-      </div>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="incident-title"
+              className="block text-xs font-medium text-zinc-300"
+            >
+              Incident Title
+            </label>
+            <Input
+              id="incident-title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Payment processing failure"
+              disabled={submitting}
+            />
+          </div>
 
-      <div className="space-y-1.5">
-        <label
-          htmlFor="incident-trace"
-          className="block text-xs font-medium text-slate-300"
-        >
-          Stack Trace / Error Log
-        </label>
-        <textarea
-          id="incident-trace"
-          rows={5}
-          value={stackTrace}
-          onChange={(e) => setStackTrace(e.target.value)}
-          placeholder={
-            "TypeError: Cannot read properties of undefined (reading 'amount')\n    at charge (/app/src/payment.js:12:18)"
-          }
-          disabled={submitting}
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-        />
-      </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="incident-trace"
+              className="block text-xs font-medium text-zinc-300"
+            >
+              Stack Trace / Error Log
+            </label>
+            <Textarea
+              id="incident-trace"
+              rows={5}
+              value={stackTrace}
+              onChange={(e) => setStackTrace(e.target.value)}
+              placeholder={
+                "TypeError: Cannot read properties of undefined (reading 'amount')\n    at charge (/app/src/payment.js:12:18)"
+              }
+              disabled={submitting}
+            />
+          </div>
 
-      {validationError && (
-        <p
-          role="alert"
-          className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
-        >
-          {validationError}
-        </p>
-      )}
+          {validationError && (
+            <Alert role="alert" variant="destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+              <span>{validationError}</span>
+            </Alert>
+          )}
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50 transition cursor-pointer"
-      >
-        {submitting
-          ? 'Submitting...'
-          : hasCompletedAnalysis
-            ? 'Submit & Investigate'
-            : 'Submit Incident'}
-      </button>
-    </form>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5" />
+                  {hasCompletedAnalysis
+                    ? 'Submit & Investigate'
+                    : 'Submit Incident'}
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   )
 }

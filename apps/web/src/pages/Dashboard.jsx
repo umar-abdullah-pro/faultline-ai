@@ -1,10 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  AlertCircle,
+  AlertTriangle,
+  FolderGit2,
+  Loader2,
+  Play,
+  Trash2,
+} from 'lucide-react'
 import { Layout } from '../components/Layout.jsx'
 import { HealthStatus } from '../components/HealthStatus.jsx'
 import { ProjectUploadForm } from '../components/ProjectUploadForm.jsx'
 import { DependencyGraph } from '../components/DependencyGraph.jsx'
 import { IncidentForm } from '../components/IncidentForm.jsx'
 import { InvestigationPanel } from '../components/InvestigationPanel.jsx'
+import { Alert } from '../components/ui/alert.jsx'
+import { Badge } from '../components/ui/badge.jsx'
+import { Button } from '../components/ui/button.jsx'
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card.jsx'
 import {
   createIncident,
   deleteProject,
@@ -121,7 +133,6 @@ export function Dashboard() {
     return () => controller.abort()
   }, [loadHealth, loadProjects])
 
-  // Load latest analysis and incidents when selected project changes
   useEffect(() => {
     setAnalysisError(null)
     setGraphData(null)
@@ -161,7 +172,6 @@ export function Dashboard() {
     return () => controller.abort()
   }, [selectedProjectId, loadProjectIncidents])
 
-  // Poll analysis status every 2s while pending or running
   useEffect(() => {
     if (!analysis || !['pending', 'running'].includes(analysis.status)) {
       return
@@ -179,7 +189,6 @@ export function Dashboard() {
     return () => clearInterval(timer)
   }, [analysis])
 
-  // Fetch graph whenever a completed analysis or graphType changes
   useEffect(() => {
     if (!analysis || analysis.status !== 'completed') {
       setGraphData(null)
@@ -213,7 +222,6 @@ export function Dashboard() {
     return () => controller.abort()
   }, [analysis?.id, analysis?.status, graphType])
 
-  // Load selected incident details and findings
   useEffect(() => {
     setSnippet(null)
     setSnippetError(null)
@@ -244,7 +252,6 @@ export function Dashboard() {
     return () => controller.abort()
   }, [selectedIncidentId])
 
-  // Poll findings every 2s while investigation is running
   useEffect(() => {
     const currentStatus = findingsData?.status || selectedIncident?.status
     if (!selectedIncidentId || currentStatus !== 'investigating') {
@@ -386,6 +393,10 @@ export function Dashboard() {
   const unresolvedCount = analysis?.diagnostics?.unresolved_imports?.length ?? 0
   const failedFilesCount = analysis?.diagnostics?.failed_files?.length ?? 0
   const hasCompletedAnalysis = analysis?.status === 'completed'
+  const isAnalyzing =
+    startingAnalysis ||
+    analysis?.status === 'pending' ||
+    analysis?.status === 'running'
 
   return (
     <Layout
@@ -398,214 +409,261 @@ export function Dashboard() {
         />
       }
     >
-      <div className="grid gap-6 lg:grid-cols-12">
-        <aside className="lg:col-span-4 space-y-6">
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
+        <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-20">
           <ProjectUploadForm onUpload={handleUpload} uploading={uploading} />
 
-          <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
-            <h2 className="text-base font-semibold text-white">Projects</h2>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <div className="flex items-center gap-2">
+                <FolderGit2 className="h-4 w-4 text-zinc-400" />
+                <CardTitle>Repositories</CardTitle>
+              </div>
+              <Badge variant="secondary" className="tabular-nums">
+                {projects.length}
+              </Badge>
+            </CardHeader>
 
-            {projectsLoading && (
-              <p className="text-xs text-slate-400">Loading projects...</p>
-            )}
+            <CardContent className="space-y-3">
+              {projectsLoading && (
+                <div className="flex items-center gap-2 text-xs text-zinc-400">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Loading projects...
+                </div>
+              )}
 
-            {projectsError && (
-              <p role="alert" className="text-xs text-rose-300">
-                {projectsError}
-              </p>
-            )}
+              {projectsError && (
+                <Alert role="alert" variant="destructive">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>{projectsError}</span>
+                </Alert>
+              )}
 
-            {!projectsLoading && projects.length === 0 && (
-              <p className="text-xs text-slate-400">
-                No projects uploaded yet. Upload a JS/TS ZIP archive above.
-              </p>
-            )}
+              {!projectsLoading && projects.length === 0 && (
+                <p className="rounded-lg border border-dashed border-zinc-800 p-4 text-center text-xs text-zinc-500">
+                  No projects uploaded yet. Upload a JS/TS ZIP archive above.
+                </p>
+              )}
 
-            <ul className="space-y-2">
-              {projects.map((proj) => {
-                const isSelected = proj.id === selectedProjectId
-                return (
-                  <li
-                    key={proj.id}
-                    className={`rounded-lg border p-3 transition ${
-                      isSelected
-                        ? 'border-indigo-500/60 bg-indigo-500/10'
-                        : 'border-slate-800 bg-slate-950/40 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProjectId(proj.id)}
-                        className="text-left flex-1 cursor-pointer"
-                      >
-                        <div className="text-sm font-medium text-white">
-                          {proj.name}
-                        </div>
-                        <div className="text-xs text-slate-400">
-                          {proj.language}
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteProject(proj.id)}
-                        className="rounded px-2 py-1 text-xs text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer"
-                        aria-label={`Delete ${proj.name}`}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
+              <ul className="space-y-2">
+                {projects.map((proj) => {
+                  const isSelected = proj.id === selectedProjectId
+                  return (
+                    <li
+                      key={proj.id}
+                      className={`group rounded-lg border p-3 transition ${
+                        isSelected
+                          ? 'border-zinc-500 bg-zinc-800/80'
+                          : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProjectId(proj.id)}
+                          className="text-left flex-1 min-w-0 cursor-pointer"
+                        >
+                          <div className="truncate text-sm font-medium text-zinc-100">
+                            {proj.name}
+                          </div>
+                          <div className="mt-1">
+                            <Badge variant="outline" className="text-[10px]">
+                              {proj.language}
+                            </Badge>
+                          </div>
+                        </button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDeleteProject(proj.id)}
+                          className="text-zinc-500 hover:bg-red-500/15 hover:text-red-300"
+                          aria-label={`Delete ${proj.name}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </CardContent>
+          </Card>
         </aside>
 
         <div className="lg:col-span-8 space-y-6">
           {!selectedProject ? (
-            <section className="rounded-xl border border-dashed border-slate-800 bg-slate-900/30 p-8 text-center">
-              <h2 className="text-base font-medium text-slate-200">
-                Select or upload a repository
-              </h2>
-              <p className="mt-1 text-xs text-slate-400">
-                Analyze JS/TS source files with Tree-sitter, inspect the
-                dependency graph, and investigate stack traces.
-              </p>
-            </section>
+            <Card className="border-dashed bg-zinc-900/30">
+              <CardContent className="py-14 text-center space-y-2">
+                <FolderGit2 className="mx-auto h-7 w-7 text-zinc-600" />
+                <h2 className="text-sm font-medium text-zinc-200">
+                  Select or upload a repository
+                </h2>
+                <p className="text-xs text-zinc-500 max-w-md mx-auto">
+                  Analyze JS/TS source files with Tree-sitter, inspect the
+                  module dependency graph, and investigate stack traces.
+                </p>
+              </CardContent>
+            </Card>
           ) : (
             <>
-              <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-semibold text-white">
-                      {selectedProject.name}
-                    </h2>
-                    <p className="text-xs text-slate-400">
-                      Language: {selectedProject.language}
-                      {analysis ? ` · Analysis: ${analysis.status}` : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAnalyze}
-                    disabled={
-                      startingAnalysis ||
-                      analysis?.status === 'pending' ||
-                      analysis?.status === 'running'
-                    }
-                    className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50 transition cursor-pointer"
-                  >
-                    {startingAnalysis ||
-                    analysis?.status === 'pending' ||
-                    analysis?.status === 'running'
-                      ? 'Analyzing...'
-                      : analysis
-                        ? 'Re-run Analysis'
-                        : 'Analyze Repository'}
-                  </button>
-                </div>
+              <Card>
+                <CardContent className="p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <h2 className="text-base font-semibold tracking-tight text-zinc-50">
+                          {selectedProject.name}
+                        </h2>
+                        <Badge variant="outline">
+                          {selectedProject.language}
+                        </Badge>
+                        {analysis && (
+                          <Badge
+                            variant={
+                              analysis.status === 'completed'
+                                ? 'success'
+                                : analysis.status === 'failed'
+                                  ? 'destructive'
+                                  : 'warning'
+                            }
+                          >
+                            {analysis.status}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-zinc-400">
+                        Static parsing & dependency extraction overview
+                      </p>
+                    </div>
 
-                {analysisError && (
-                  <p
-                    role="alert"
-                    className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
-                  >
-                    {analysisError}
-                  </p>
-                )}
-
-                {analysis?.status === 'failed' && analysis.error_message && (
-                  <p
-                    role="alert"
-                    className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
-                  >
-                    Analysis failed: {analysis.error_message}
-                  </p>
-                )}
-
-                {stats && (
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                      <div className="text-[11px] text-slate-400">Files</div>
-                      <div className="text-lg font-semibold text-white">
-                        {stats.files_discovered}
-                      </div>
-                    </div>
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                      <div className="text-[11px] text-slate-400">Parsed</div>
-                      <div className="text-lg font-semibold text-white">
-                        {stats.files_parsed}
-                      </div>
-                    </div>
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                      <div className="text-[11px] text-slate-400">Symbols</div>
-                      <div className="text-lg font-semibold text-white">
-                        {stats.symbols_extracted}
-                      </div>
-                    </div>
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                      <div className="text-[11px] text-slate-400">Imports</div>
-                      <div className="text-lg font-semibold text-white">
-                        {stats.dependencies_found}
-                      </div>
-                    </div>
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                      <div className="text-[11px] text-slate-400">
-                        Unresolved
-                      </div>
-                      <div className="text-lg font-semibold text-amber-300">
-                        {unresolvedCount}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {(failedFilesCount > 0 || unresolvedCount > 0) && (
-                  <details className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
-                    <summary className="cursor-pointer font-medium">
-                      Analysis diagnostics ({failedFilesCount} syntax warning(s),{' '}
-                      {unresolvedCount} unresolved import(s))
-                    </summary>
-                    <div className="mt-2 space-y-2 text-[11px] text-slate-300">
-                      {failedFilesCount > 0 && (
-                        <div>
-                          <div className="font-semibold text-amber-300">
-                            Files with syntax warnings:
-                          </div>
-                          <ul className="list-disc pl-4">
-                            {analysis.diagnostics.failed_files.map((item, idx) => (
-                              <li key={idx}>
-                                <span className="font-mono">{item.file_path}</span>:{' '}
-                                {item.reason}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
+                    <Button
+                      type="button"
+                      onClick={handleAnalyze}
+                      disabled={isAnalyzing}
+                      size="sm"
+                    >
+                      {isAnalyzing ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Analyzing...
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-3.5 w-3.5" />
+                          {analysis ? 'Re-run Analysis' : 'Analyze Repository'}
+                        </>
                       )}
-                      {unresolvedCount > 0 && (
-                        <div>
-                          <div className="font-semibold text-amber-300">
-                            Unresolved imports (first 20):
-                          </div>
-                          <ul className="list-disc pl-4">
-                            {analysis.diagnostics.unresolved_imports
-                              .slice(0, 20)
-                              .map((imp, idx) => (
-                                <li key={idx}>
-                                  <span className="font-mono">
-                                    {imp.source_file}:{imp.line}
-                                  </span>{' '}
-                                  → <span className="font-mono">{imp.specifier}</span>
-                                </li>
-                              ))}
-                          </ul>
+                    </Button>
+                  </div>
+
+                  {analysisError && (
+                    <Alert role="alert" variant="destructive">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>{analysisError}</span>
+                    </Alert>
+                  )}
+
+                  {analysis?.status === 'failed' && analysis.error_message && (
+                    <Alert role="alert" variant="destructive">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>Analysis failed: {analysis.error_message}</span>
+                    </Alert>
+                  )}
+
+                  {stats && (
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                      <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+                        <div className="text-[11px] text-zinc-400">Files</div>
+                        <div className="mt-1 text-lg font-semibold tabular-nums text-zinc-50">
+                          {stats.files_discovered}
                         </div>
-                      )}
+                      </div>
+                      <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+                        <div className="text-[11px] text-zinc-400">Parsed</div>
+                        <div className="mt-1 text-lg font-semibold tabular-nums text-zinc-50">
+                          {stats.files_parsed}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+                        <div className="text-[11px] text-zinc-400">Symbols</div>
+                        <div className="mt-1 text-lg font-semibold tabular-nums text-zinc-50">
+                          {stats.symbols_extracted}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+                        <div className="text-[11px] text-zinc-400">Imports</div>
+                        <div className="mt-1 text-lg font-semibold tabular-nums text-zinc-50">
+                          {stats.dependencies_found}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
+                        <div className="text-[11px] text-zinc-400">
+                          Unresolved
+                        </div>
+                        <div className="mt-1 text-lg font-semibold tabular-nums text-amber-300">
+                          {unresolvedCount}
+                        </div>
+                      </div>
                     </div>
-                  </details>
-                )}
-              </section>
+                  )}
+
+                  {(failedFilesCount > 0 || unresolvedCount > 0) && (
+                    <details className="rounded-lg border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 text-xs text-amber-200">
+                      <summary className="flex items-center gap-2 cursor-pointer font-medium">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          Analysis diagnostics ({failedFilesCount} syntax
+                          warning(s), {unresolvedCount} unresolved import(s))
+                        </span>
+                      </summary>
+                      <div className="mt-2.5 space-y-2 text-[11px] text-zinc-300 pl-5">
+                        {failedFilesCount > 0 && (
+                          <div>
+                            <div className="font-semibold text-amber-300">
+                              Files with syntax warnings:
+                            </div>
+                            <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                              {analysis.diagnostics.failed_files.map(
+                                (item, idx) => (
+                                  <li key={idx}>
+                                    <span className="font-mono">
+                                      {item.file_path}
+                                    </span>
+                                    : {item.reason}
+                                  </li>
+                                )
+                              )}
+                            </ul>
+                          </div>
+                        )}
+                        {unresolvedCount > 0 && (
+                          <div>
+                            <div className="font-semibold text-amber-300">
+                              Unresolved imports (first 20):
+                            </div>
+                            <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                              {analysis.diagnostics.unresolved_imports
+                                .slice(0, 20)
+                                .map((imp, idx) => (
+                                  <li key={idx}>
+                                    <span className="font-mono">
+                                      {imp.source_file}:{imp.line}
+                                    </span>{' '}
+                                    →{' '}
+                                    <span className="font-mono">
+                                      {imp.specifier}
+                                    </span>
+                                  </li>
+                                ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    </details>
+                  )}
+                </CardContent>
+              </Card>
 
               {hasCompletedAnalysis && (
                 <DependencyGraph

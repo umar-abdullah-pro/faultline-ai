@@ -61,8 +61,8 @@ describe('DependencyGraph', () => {
     )
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Call Graph (Approximate)' })
+    fireEvent.mouseDown(
+      screen.getByRole('tab', { name: 'Call Graph (Approximate)' })
     )
     expect(onGraphTypeChange).toHaveBeenCalledWith('function_call')
 

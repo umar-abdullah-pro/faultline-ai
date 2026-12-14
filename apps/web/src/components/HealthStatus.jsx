@@ -1,3 +1,7 @@
+import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
+import { Badge } from './ui/badge.jsx'
+import { Button } from './ui/button.jsx'
+
 /**
  * Displays live backend & database connectivity state.
  * @param {{
@@ -10,44 +14,48 @@
 export function HealthStatus({ loading, health, error, onRetry }) {
   if (loading) {
     return (
-      <div
+      <Badge
         role="status"
-        className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs text-slate-300"
+        variant="secondary"
+        className="px-3 py-1 text-zinc-300"
       >
-        <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+        <Loader2 className="h-3 w-3 animate-spin text-amber-400" />
         Checking backend...
-      </div>
+      </Badge>
     )
   }
 
   if (error) {
     return (
       <div className="flex items-center gap-2">
-        <div
+        <Badge
           role="alert"
-          className="inline-flex items-center gap-2 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1 text-xs text-rose-300"
+          variant="destructive"
+          className="px-3 py-1"
         >
-          <span className="h-2 w-2 rounded-full bg-rose-400" />
+          <AlertCircle className="h-3 w-3" />
           API unavailable: {error}
-        </div>
-        <button
+        </Badge>
+        <Button
           type="button"
+          variant="outline"
+          size="xs"
           onClick={onRetry}
-          className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700 transition cursor-pointer"
         >
+          <RefreshCw className="h-3 w-3" />
           Retry
-        </button>
+        </Button>
       </div>
     )
   }
 
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-300">
-      <span className="h-2 w-2 rounded-full bg-emerald-400" />
+    <Badge variant="success" className="px-3 py-1">
+      <CheckCircle2 className="h-3 w-3 text-emerald-400" />
       <span>
         {health?.service || 'faultline-api'}: {health?.status || 'healthy'} · DB{' '}
         {health?.database || 'connected'}
       </span>
-    </div>
+    </Badge>
   )
 }

@@ -1,4 +1,9 @@
 import { useState } from 'react'
+import { AlertCircle, FileArchive, Loader2, Upload } from 'lucide-react'
+import { Alert } from './ui/alert.jsx'
+import { Button } from './ui/button.jsx'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.jsx'
+import { Input } from './ui/input.jsx'
 
 /**
  * Form for uploading a JavaScript/TypeScript repository ZIP archive.
@@ -41,63 +46,84 @@ export function ProjectUploadForm({ onUpload, uploading }) {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-4"
-    >
-      <h2 className="text-base font-semibold text-white">Upload Repository</h2>
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Upload className="h-4 w-4 text-zinc-400" />
+          <CardTitle>Upload Repository</CardTitle>
+        </div>
+        <CardDescription>
+          Archive is validated and extracted safely without executing code.
+        </CardDescription>
+      </CardHeader>
 
-      <div className="space-y-1.5">
-        <label
-          htmlFor="project-name"
-          className="block text-xs font-medium text-slate-300"
-        >
-          Project Name
-        </label>
-        <input
-          id="project-name"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="payment-demo"
-          disabled={uploading}
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-        />
-      </div>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="project-name"
+              className="block text-xs font-medium text-zinc-300"
+            >
+              Project Name
+            </label>
+            <Input
+              id="project-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="payment-demo"
+              disabled={uploading}
+            />
+          </div>
 
-      <div className="space-y-1.5">
-        <label
-          htmlFor="project-zip"
-          className="block text-xs font-medium text-slate-300"
-        >
-          Repository ZIP Archive
-        </label>
-        <input
-          id="project-zip"
-          type="file"
-          accept=".zip,application/zip"
-          onChange={(e) => setFile(e.target.files?.[0] || null)}
-          disabled={uploading}
-          className="w-full text-xs text-slate-300 file:mr-3 file:rounded-md file:border file:border-slate-700 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:text-slate-200 hover:file:bg-slate-700"
-        />
-      </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="project-zip"
+              className="block text-xs font-medium text-zinc-300"
+            >
+              Repository ZIP Archive
+            </label>
+            <label
+              htmlFor="project-zip"
+              className="flex items-center gap-3 rounded-lg border border-dashed border-zinc-700 bg-zinc-950/70 px-3 py-2.5 text-xs text-zinc-400 hover:border-zinc-500 transition cursor-pointer"
+            >
+              <FileArchive className="h-4 w-4 shrink-0 text-zinc-400" />
+              <span className="truncate flex-1">
+                {file ? file.name : 'Choose a .zip archive...'}
+              </span>
+              <input
+                id="project-zip"
+                type="file"
+                accept=".zip,application/zip"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                disabled={uploading}
+                className="sr-only"
+              />
+            </label>
+          </div>
 
-      {validationError && (
-        <p
-          role="alert"
-          className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
-        >
-          {validationError}
-        </p>
-      )}
+          {validationError && (
+            <Alert role="alert" variant="destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+              <span>{validationError}</span>
+            </Alert>
+          )}
 
-      <button
-        type="submit"
-        disabled={uploading}
-        className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50 transition cursor-pointer"
-      >
-        {uploading ? 'Uploading & Extracting...' : 'Upload Project'}
-      </button>
-    </form>
+          <Button type="submit" disabled={uploading} className="w-full">
+            {uploading ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Uploading & Extracting...
+              </>
+            ) : (
+              <>
+                <Upload className="h-3.5 w-3.5" />
+                Upload Project
+              </>
+            )}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   )
 }

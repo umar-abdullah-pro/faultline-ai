@@ -1,10 +1,25 @@
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Code2,
+  Cpu,
+  FileSearch,
+  Loader2,
+  RefreshCw,
+  Wrench,
+} from 'lucide-react'
 import { SourceEvidencePanel } from './SourceEvidencePanel.jsx'
+import { Alert } from './ui/alert.jsx'
+import { Badge } from './ui/badge.jsx'
+import { Button } from './ui/button.jsx'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.jsx'
 
-const STATUS_BADGES = {
-  submitted: 'border-slate-600 bg-slate-800 text-slate-200',
-  investigating: 'border-amber-500/40 bg-amber-500/10 text-amber-200',
-  completed: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
-  failed: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
+const STATUS_VARIANTS = {
+  submitted: 'secondary',
+  investigating: 'warning',
+  completed: 'success',
+  failed: 'destructive',
 }
 
 /**
@@ -44,232 +59,255 @@ export function InvestigationPanel({
   const findings = findingsData?.findings ?? []
 
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-base font-semibold text-white">
-            Investigation Details
-          </h3>
-          <p className="text-xs text-slate-400">
-            AI hypotheses and suggested fixes require developer review.
-          </p>
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Cpu className="h-4 w-4 text-sky-400" />
+          <CardTitle>Investigation Details</CardTitle>
         </div>
-      </div>
+        <CardDescription>
+          Separates observed code evidence from AI-generated hypotheses and
+          suggested fixes.
+        </CardDescription>
+      </CardHeader>
 
-      {loading && incidents.length === 0 && (
-        <p role="status" className="text-xs text-slate-400">
-          Loading incidents...
-        </p>
-      )}
+      <CardContent className="space-y-5">
+        {loading && incidents.length === 0 && (
+          <div
+            role="status"
+            className="flex items-center gap-2 text-xs text-zinc-400"
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Loading incidents...
+          </div>
+        )}
 
-      {!loading && incidents.length === 0 && (
-        <p className="rounded-lg border border-dashed border-slate-800 p-4 text-xs text-slate-400">
-          No incidents submitted for this project yet.
-        </p>
-      )}
+        {!loading && incidents.length === 0 && (
+          <div className="rounded-lg border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-500">
+            No incidents submitted for this project yet.
+          </div>
+        )}
 
-      {incidents.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {incidents.map((inc) => {
-            const isSelected = inc.id === selectedIncident?.id
-            return (
-              <button
-                key={inc.id}
-                type="button"
-                onClick={() => onSelectIncident(inc.id)}
-                className={`rounded-lg border px-3 py-1.5 text-xs transition cursor-pointer ${
-                  isSelected
-                    ? 'border-indigo-500 bg-indigo-500/20 text-white font-medium'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
-                }`}
-              >
-                {inc.title}{' '}
-                <span className="ml-1 opacity-75">({inc.status})</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
-        >
-          {error}
-        </p>
-      )}
-
-      {selectedIncident && (
-        <div className="space-y-4 border-t border-slate-800 pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <h4 className="text-sm font-semibold text-white">
-                  {selectedIncident.title}
-                </h4>
-                <span
-                  className={`rounded-full border px-2 py-0.5 text-[11px] ${
-                    STATUS_BADGES[activeStatus] || STATUS_BADGES.submitted
+        {incidents.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {incidents.map((inc) => {
+              const isSelected = inc.id === selectedIncident?.id
+              return (
+                <button
+                  key={inc.id}
+                  type="button"
+                  onClick={() => onSelectIncident(inc.id)}
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition cursor-pointer ${
+                    isSelected
+                      ? 'border-zinc-500 bg-zinc-800 text-zinc-50 font-medium'
+                      : 'border-zinc-800 bg-zinc-950/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                   }`}
                 >
-                  {activeStatus}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!canInvestigate || activeStatus === 'investigating'}
-              onClick={() => onStartInvestigation(selectedIncident.id)}
-              className="rounded-lg border border-indigo-500/40 bg-indigo-600/20 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-600/30 disabled:opacity-50 transition cursor-pointer"
-            >
-              {activeStatus === 'investigating'
-                ? 'Investigating...'
-                : activeStatus === 'completed'
-                  ? 'Re-run Investigation'
-                  : 'Run AI Investigation'}
-            </button>
+                  <span>{inc.title}</span>
+                  <span className="text-[11px] opacity-70">({inc.status})</span>
+                </button>
+              )
+            })}
           </div>
+        )}
 
-          {selectedIncident.stack_trace && (
-            <pre className="max-h-40 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-slate-300">
-              {selectedIncident.stack_trace}
-            </pre>
-          )}
+        {error && (
+          <Alert role="alert" variant="destructive">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </Alert>
+        )}
 
-          {activeStatus === 'investigating' && (
-            <div
-              role="status"
-              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
-            >
-              Gathering code evidence and generating ranked root-cause
-              hypotheses...
+        {selectedIncident && (
+          <div className="space-y-5 border-t border-zinc-800 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <h4 className="text-sm font-semibold text-zinc-50">
+                  {selectedIncident.title}
+                </h4>
+                <Badge variant={STATUS_VARIANTS[activeStatus] || 'secondary'}>
+                  {activeStatus}
+                </Badge>
+              </div>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={!canInvestigate || activeStatus === 'investigating'}
+                onClick={() => onStartInvestigation(selectedIncident.id)}
+              >
+                {activeStatus === 'investigating' ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Investigating...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    {activeStatus === 'completed'
+                      ? 'Re-run Investigation'
+                      : 'Run AI Investigation'}
+                  </>
+                )}
+              </Button>
             </div>
-          )}
 
-          {activeStatus === 'failed' && (
-            <div
-              role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-300"
-            >
-              Investigation failed (check AI provider configuration, API key, or
-              try again).
-            </div>
-          )}
+            {selectedIncident.stack_trace && (
+              <pre className="max-h-40 overflow-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3.5 font-mono text-[11px] leading-relaxed text-zinc-300">
+                {selectedIncident.stack_trace}
+              </pre>
+            )}
 
-          {activeStatus === 'completed' && findings.length === 0 && (
-            <p className="text-xs text-slate-400">
-              Investigation completed with no findings returned.
-            </p>
-          )}
+            {activeStatus === 'investigating' && (
+              <Alert role="status" variant="warning">
+                <Loader2 className="h-3.5 w-3.5 shrink-0 mt-0.5 animate-spin" />
+                <span>
+                  Gathering code evidence and generating ranked root-cause
+                  hypotheses...
+                </span>
+              </Alert>
+            )}
 
-          {findings.length > 0 && (
-            <div className="space-y-4">
-              {findings.map((finding) => (
-                <article
-                  key={finding.id}
-                  className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-indigo-500/20 px-2 py-0.5 text-xs font-semibold text-indigo-300">
-                        #{finding.rank}
-                      </span>
-                      <span className="text-sm font-semibold text-white">
-                        {finding.category}
-                      </span>
-                    </div>
-                    {finding.confidence != null && (
-                      <span
-                        title="Model-estimated indicator, not a calibrated probability"
-                        className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-[11px] text-slate-300"
-                      >
-                        Indicator: {Math.round(finding.confidence * 100)}%
-                      </span>
-                    )}
-                  </div>
+            {activeStatus === 'failed' && (
+              <Alert role="alert" variant="destructive">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                <span>
+                  Investigation failed (check AI provider configuration, API key,
+                  or try again).
+                </span>
+              </Alert>
+            )}
 
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Hypothesis
-                    </div>
-                    <p className="mt-1 text-sm text-slate-200">
-                      {finding.explanation}
-                    </p>
-                  </div>
+            {activeStatus === 'completed' && findings.length === 0 && (
+              <p className="text-xs text-zinc-400">
+                Investigation completed with no findings returned.
+              </p>
+            )}
 
-                  {finding.suggested_fix && (
-                    <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
-                        Suggested Fix (Developer Review Required)
+            {findings.length > 0 && (
+              <div className="space-y-4">
+                {findings.map((finding) => (
+                  <article
+                    key={finding.id}
+                    className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-4 sm:p-5 space-y-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex h-6 items-center rounded-md border border-zinc-700 bg-zinc-900 px-2 font-mono text-xs font-semibold text-zinc-100">
+                          #{finding.rank}
+                        </span>
+                        <span className="text-sm font-semibold text-zinc-50">
+                          {finding.category}
+                        </span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-200">
-                        {finding.suggested_fix}
+                      {finding.confidence != null && (
+                        <Badge
+                          variant="outline"
+                          title="Model-estimated indicator, not a calibrated probability"
+                          className="tabular-nums text-zinc-300"
+                        >
+                          Indicator: {Math.round(finding.confidence * 100)}%
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Hypothesis
+                      </div>
+                      <p className="text-sm leading-relaxed text-zinc-200">
+                        {finding.explanation}
                       </p>
                     </div>
-                  )}
 
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                        Observed Evidence & Source References
-                      </div>
-                      {finding.evidence?.references?.length > 0 ? (
-                        <div className="flex flex-wrap gap-2">
-                          {finding.evidence.references.map((ref, idx) => (
-                            <button
-                              key={`${ref.file_path}-${ref.start_line}-${idx}`}
-                              type="button"
-                              onClick={() =>
-                                onInspectReference(ref, finding.file_id)
-                              }
-                              className="rounded-md border border-indigo-500/40 bg-indigo-500/10 px-2.5 py-1 text-left font-mono text-[11px] text-indigo-200 hover:bg-indigo-500/20 transition cursor-pointer"
-                            >
-                              {ref.file_path}:{ref.start_line}–{ref.end_line}
-                              {ref.reason ? ` · ${ref.reason}` : ''}
-                            </button>
-                          ))}
+                    {finding.suggested_fix && (
+                      <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3.5 space-y-1.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                          <Wrench className="h-3.5 w-3.5" />
+                          <span>Suggested Fix (Developer Review Required)</span>
                         </div>
-                      ) : (
-                        <p className="text-xs text-slate-500">
-                          No verified source references attached.
+                        <p className="text-xs leading-relaxed text-zinc-200">
+                          {finding.suggested_fix}
                         </p>
-                      )}
-
-                      {finding.evidence?.supporting_facts?.length > 0 && (
-                        <ul className="list-disc pl-4 text-xs text-slate-300 space-y-0.5">
-                          {finding.evidence.supporting_facts.map((fact, idx) => (
-                            <li key={idx}>{fact}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
-                        Limitations & Uncertainty
                       </div>
-                      <ul className="list-disc pl-4 text-xs text-slate-300 space-y-0.5">
-                        {(finding.evidence?.limitations ?? []).map((lim, idx) => (
-                          <li key={idx}>{lim}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+                    )}
 
-          <SourceEvidencePanel
-            snippet={snippet}
-            loading={snippetLoading}
-            error={snippetError}
-            onClose={onCloseSnippet}
-          />
-        </div>
-      )}
-    </section>
+                    <div className="grid gap-4 md:grid-cols-2 pt-1">
+                      <div className="space-y-2.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                          <FileSearch className="h-3.5 w-3.5 text-sky-400" />
+                          <span>Observed Evidence & Source References</span>
+                        </div>
+
+                        {finding.evidence?.references?.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {finding.evidence.references.map((ref, idx) => (
+                              <button
+                                key={`${ref.file_path}-${ref.start_line}-${idx}`}
+                                type="button"
+                                onClick={() =>
+                                  onInspectReference(ref, finding.file_id)
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-left font-mono text-[11px] text-sky-300 hover:border-sky-500/50 hover:bg-zinc-800 transition cursor-pointer"
+                              >
+                                <Code2 className="h-3 w-3 shrink-0" />
+                                <span>
+                                  {ref.file_path}:{ref.start_line}–{ref.end_line}
+                                  {ref.reason ? ` · ${ref.reason}` : ''}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-zinc-500">
+                            No verified source references attached.
+                          </p>
+                        )}
+
+                        {finding.evidence?.supporting_facts?.length > 0 && (
+                          <ul className="space-y-1 text-xs text-zinc-300">
+                            {finding.evidence.supporting_facts.map((fact, idx) => (
+                              <li key={idx} className="flex items-start gap-2">
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-400" />
+                                <span>{fact}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      <div className="space-y-2.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          <span>Limitations & Uncertainty</span>
+                        </div>
+                        <ul className="space-y-1 text-xs text-zinc-300">
+                          {(finding.evidence?.limitations ?? []).map(
+                            (lim, idx) => (
+                              <li key={idx} className="flex items-start gap-2">
+                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400/70" />
+                                <span>{lim}</span>
+                              </li>
+                            )
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            <SourceEvidencePanel
+              snippet={snippet}
+              loading={snippetLoading}
+              error={snippetError}
+              onClose={onCloseSnippet}
+            />
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }

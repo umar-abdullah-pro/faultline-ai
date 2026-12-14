@@ -73,13 +73,15 @@ export function mapGraphToReactFlow(apiNodes = [], apiEdges = []) {
         data: { label: node.label, nodeType: node.type },
         style: {
           width: NODE_WIDTH,
-          background: '#0f172a',
-          color: '#f8fafc',
-          border: '1px solid #334155',
-          borderRadius: '10px',
+          background: '#18181b',
+          color: '#fafafa',
+          border: '1px solid #3f3f46',
+          borderRadius: '8px',
           padding: '10px 12px',
           fontSize: '12px',
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
           fontWeight: 500,
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
         },
       })
     })
@@ -94,16 +96,21 @@ export function mapGraphToReactFlow(apiNodes = [], apiEdges = []) {
     animated: edge.type === 'calls',
     markerEnd: {
       type: MarkerType.ArrowClosed,
-      color: edge.type === 'calls' ? '#f59e0b' : '#818cf8',
+      color: edge.type === 'calls' ? '#f59e0b' : '#38bdf8',
     },
     style: {
-      stroke: edge.type === 'calls' ? '#f59e0b' : '#818cf8',
+      stroke: edge.type === 'calls' ? '#f59e0b' : '#38bdf8',
       strokeDasharray: edge.type === 'calls' ? '5 4' : undefined,
       strokeWidth: 1.75,
     },
     labelStyle: {
-      fill: '#94a3b8',
+      fill: '#a1a1aa',
       fontSize: 10,
+      fontWeight: 500,
+    },
+    labelBgStyle: {
+      fill: '#09090b',
+      fillOpacity: 0.85,
     },
   }))
 
