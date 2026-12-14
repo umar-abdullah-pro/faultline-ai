@@ -17,7 +17,14 @@ def test_gemini_provider_success_and_error_handling() -> None:
             200,
             json={
                 "candidates": [
-                    {"content": {"parts": [{"text": '{"findings": []}'}]}}
+                    {
+                        "content": {
+                            "parts": [
+                                {"text": "thinking...", "thought": True},
+                                {"text": '{"findings": []}'},
+                            ]
+                        }
+                    }
                 ]
             },
         )

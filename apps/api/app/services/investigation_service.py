@@ -1,4 +1,5 @@
 import json
+import logging
 import math
 import re
 from typing import Any
@@ -14,6 +15,8 @@ from app.models import Analysis, Finding, Incident, SourceFile
 from app.services.ai_provider import AIProvider, AIProviderError, get_ai_provider
 from app.services.evidence_service import IncidentEvidenceBundle, retrieve_incident_evidence
 from app.services.incident_service import get_incident_or_404
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You are Faultline AI, a software incident investigation assistant.
 Analyze the provided stack trace, matched source snippets, and static module dependency context.
@@ -307,7 +310,8 @@ def execute_investigation(
         db.commit()
         db.refresh(incident)
         return incident
-    except (AIProviderError, ValidationError, ValueError):
+    except (AIProviderError, ValidationError, ValueError) as exc:
+        logger.warning("Investigation %s failed: %s", incident_id, exc)
         db.rollback()
         failed_incident = db.get(Incident, incident_id)
         if failed_incident is not None:
@@ -316,7 +320,8 @@ def execute_investigation(
             db.refresh(failed_incident)
             return failed_incident
         raise
-    except Exception:
+    except Exception as exc:
+        logger.exception("Unexpected error during investigation %s: %s", incident_id, exc)
         db.rollback()
         failed_incident = db.get(Incident, incident_id)
         if failed_incident is not None:

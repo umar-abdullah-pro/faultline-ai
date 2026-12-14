@@ -24,7 +24,7 @@ class GeminiProvider(AIProvider):
     def __init__(
         self,
         api_key: str,
-        model: str = "gemini-2.5-flash",
+        model: str = "gemini-3.5-flash-lite",
         timeout_seconds: float = 45.0,
         client: httpx.Client | None = None,
     ) -> None:
@@ -69,13 +69,29 @@ class GeminiProvider(AIProvider):
         if response.status_code in (401, 403):
             raise AIProviderError("Gemini provider authentication failed.")
         if response.status_code >= 400:
+            err_msg = ""
+            try:
+                err_msg = response.json().get("error", {}).get("message", "")
+            except ValueError:
+                err_msg = ""
+            detail = f" ({err_msg})" if err_msg else ""
             raise AIProviderError(
-                f"Gemini provider returned HTTP {response.status_code}."
+                f"Gemini provider returned HTTP {response.status_code}{detail}."
             )
 
         try:
             data = response.json()
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            parts = data["candidates"][0]["content"]["parts"]
+            text = next(
+                (
+                    part["text"]
+                    for part in parts
+                    if isinstance(part, dict)
+                    and not part.get("thought")
+                    and isinstance(part.get("text"), str)
+                ),
+                "",
+            )
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise AIProviderError("Gemini provider returned an unexpected payload.") from exc
 
